@@ -326,8 +326,9 @@ function editDay(k){
   sheet(`<h3>${fromKey(k).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</h3>
     <label class="f" for="dT">Day type</label><select id="dT">${Object.entries(TYPES).map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`).join('')}</select>
     <p class="mute small" style="margin:6px 0 0">Holiday, vacation and sick days count as a full target day. "Day off" just sets the target to 0.</p>
-    <div class="row"><button class="grow" data-add>Add entry</button><button class="pri grow" data-yes>Save</button></div>`,
+    <div class="row">${cur?'<button class="dng" data-del>Remove</button>':''}<button class="grow" data-add>Add entry</button><button class="pri grow" data-yes>Save</button></div>`,
   (h, close) => {
+    const del = h.querySelector('[data-del]'); if (del) del.onclick = () => { delete S.days[k]; save(); close(); render(); toast(TYPES[cur]+' removed') };
     h.querySelector('[data-add]').onclick = () => { close(); editSession(null, k) };
     h.querySelector('[data-yes]').onclick = () => { const v = h.querySelector('#dT').value; if (v) S.days[k] = {type:v}; else delete S.days[k]; save(); close(); render() };
   });
@@ -430,8 +431,22 @@ function renderUpcoming(){
     if (join) l.to = k; else runs.push({type:ty, from:k, to:k});
   }
   const f = k => { const d = fromKey(k); return DOW[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()] };
-  $('upcoming').innerHTML = '<h4 style="margin:14px 0 4px">Coming up</h4><div class="chips">' + runs.map(r => `<button class="chip" data-day="${r.from}">${TYPES[r.type]} · ${f(r.from)}${r.to!==r.from?' – '+f(r.to):''}</button>`).join('') + '</div>';
-  $('upcoming').querySelectorAll('[data-day]').forEach(b => b.onclick = () => editDay(b.dataset.day));
+  $('upcoming').innerHTML = '<h4 style="margin:14px 0 4px">Coming up</h4><div class="chips">' + runs.map(r => `<button class="chip" data-from="${r.from}" data-to="${r.to}" data-type="${r.type}">${TYPES[r.type]} · ${f(r.from)}${r.to!==r.from?' – '+f(r.to):''}</button>`).join('') + '</div>';
+  $('upcoming').querySelectorAll('[data-from]').forEach(b => b.onclick = () => editRun(b.dataset.from, b.dataset.to, b.dataset.type));
+}
+// edit or remove a whole planned period (all days of that type between from and to)
+function editRun(from, to, type){
+  const f = k => fromKey(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  const keys = Object.keys(S.days).filter(k => k >= from && k <= to && S.days[k].type === type);
+  sheet(`<h3>${TYPES[type]}</h3><p class="mute" style="margin:6px 0 0">${f(from)}${to!==from?' – '+f(to):''} · ${keys.length} working day${keys.length>1?'s':''}</p>
+    <label class="f" for="rT">Change to</label><select id="rT">${Object.entries(TYPES).filter(([v])=>v).map(([v,l])=>`<option value="${v}" ${v===type?'selected':''}>${l}</option>`).join('')}</select>
+    <p class="mute small" style="margin:6px 0 0">To change the dates, remove this and plan it again.</p>
+    <div class="row"><button class="dng" data-del>Remove</button><button class="grow" data-no>Cancel</button><button class="pri grow" data-yes>Save</button></div>`,
+  (h, close) => {
+    h.querySelector('[data-no]').onclick = close;
+    h.querySelector('[data-del]').onclick = () => { keys.forEach(k => delete S.days[k]); save(); close(); render(); toast(keys.length+' day'+(keys.length>1?'s':'')+' removed') };
+    h.querySelector('[data-yes]').onclick = () => { const v = h.querySelector('#rT').value; keys.forEach(k => S.days[k] = {type:v}); save(); close(); render(); toast('Saved') };
+  });
 }
 function renderHist(w){
   renderUpcoming();
