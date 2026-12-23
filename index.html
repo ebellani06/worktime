@@ -123,7 +123,7 @@ header h1{font-weight:300;font-size:32px}
     </div>
     <div class="nav"><button id="prev" aria-label="Previous">‹</button><h3 id="pLabel"></h3><button id="next" aria-label="Next">›</button></div>
     <div class="chart" id="chart"></div>
-    <div class="legend"><span><i style="background:var(--sky)"></i>Worked</span><span><i style="background:var(--pink)"></i>Above target</span><span><i style="background:#3c6a94"></i>Absence</span><span>- - target</span></div>
+    <div class="legend"><span><i style="background:var(--sky)"></i>Worked</span><span><i style="background:var(--pink)"></i>Above target</span><span><i style="background:#3c6a94"></i>Absence</span><span>- - target</span><span>Striped = holiday, vacation or sick (planned days count once they arrive)</span></div>
   </div>
   <div class="grid2" id="statGrid"></div>
 </section>
@@ -468,7 +468,7 @@ function renderStats(w){
     if (period!=='year') buckets.push({l: period==='week' ? DOW[d.getDay()] : (d.getDate()%5===1||d.getDate()===1 ? String(d.getDate()) : ''), w:0, t:0, a:0});
     const b = buckets[bucketOf(d)];
     b.w += wv; b.t += tg + cr; b.a += cr;
-    worked += wv + cr; target += tg + cr; if (k < today) { targetToDate += tg + cr; workedToDate += wv + cr }
+    worked += wv + (k <= today ? cr : 0); target += tg + cr; if (k < today) { targetToDate += tg + cr; workedToDate += wv + cr }
     if (wv > 0){ daysWorked++; real += wv; longest = Math.max(longest, wv);
       const ss = S.sessions.filter(x=>dk(x.start)===k); const f = ss[0], l = ss[ss.length-1];
       const mins = t => { const x = new Date(t); return x.getHours()*60+x.getMinutes() };
