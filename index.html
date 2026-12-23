@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a2540">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Work hours</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a2540'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%238fd3ff' stroke-width='5'/%3E%3Cpath d='M32 20v13l9 6' fill='none' stroke='%23ff5c8a' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--card:#10304f;--line:#1f4a72;--ink:#fff;--mute:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7be0b0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--line);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+input,select{background:#0b2846;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;font-size:16px;width:100%}
+h1,h2,h3{margin:0;line-height:1.1}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 110px}
+.card{background:var(--card);border-radius:18px;padding:18px;margin-top:14px}
+.mute{color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px 16px 6px;max-width:720px;margin:0 auto;display:flex;align-items:baseline;justify-content:space-between}
+header h1{font-weight:300;font-size:32px}
+#clock{font-variant-numeric:tabular-nums}
+</style>
+<header><h1>Work hours</h1><span id="clock" class="mute"></span></header>
+
+<main class="wrap">
+
+<!-- TODAY -->
+<style>
+.hero{background:var(--sky);color:#0a2540;border-radius:22px;padding:22px;margin-top:10px}
+.hero.on{background:var(--pink);color:#fff}
+.hero .st{font-weight:600;font-size:15px}
+.hero .big{font-size:52px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums;margin:6px 0 14px}
+.hero button{background:#0a2540;color:#fff;font-size:18px;min-height:56px;width:100%;border-radius:14px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--card);border-radius:16px;padding:14px}
+.kpi b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.bar{height:10px;background:#0b2846;border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--sky)}
+.banner{border:2px solid var(--sky);border-radius:16px;padding:14px;margin-top:14px}
+.banner .row{margin-top:10px}
+.sess{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);gap:10px}
+.sess:first-child{border-top:0}
+.sess button{min-height:36px;padding:0 12px;font-size:14px}
+</style>
+<section id="v-today">
+  <div id="zoneBanner"></div>
+  <div id="hero" class="hero">
+    <div class="st" id="heroSt">Not working</div>
+    <div class="big" id="heroBig">0h 00</div>
+    <button id="heroBtn">Start working</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>Today</span><b id="kToday">0h 00</b><span id="kTodayT"></span></div>
+    <div class="kpi"><span>This week</span><b id="kWeek">0h 00</b><div class="bar"><i id="kWeekBar" style="width:0"></i></div></div>
+    <div class="kpi"><span>Balance</span><b id="kBal">0h 00</b><span>through yesterday</span></div>
+  </div>
+  <div class="card">
+    <div class="row"><h3 class="grow">Today's entries</h3><button id="addToday">Add entry</button></div>
+    <div id="todayList" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<!-- HISTORY -->
+<style>
+.day{padding:12px 0;border-top:1px solid var(--line)}
+.day:first-child{border-top:0}
+.day h4{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.day .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:#0b2846;border-radius:999px;padding:4px 12px;font-size:14px;min-height:34px;font-weight:400}
+.tag{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--sky);color:#0a2540;font-weight:600;margin-left:6px}
+</style>
+<section id="v-hist" hidden>
+  <div class="card">
+    <div class="row"><h2 class="grow" style="font-size:24px;font-weight:300">History</h2><button id="addAny">Add entry</button></div>
+    <p class="mute small" style="margin:6px 0 0">Tap a time to edit it. Tap the day to mark holidays, vacation or sick days.</p>
+    <div id="histList" style="margin-top:8px"></div>
+    <button id="more" style="width:100%;margin-top:10px">Show more days</button>
+  </div>
+</section>
+
+<!-- STATS -->
+<style>
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#0b2846;border-radius:14px;padding:4px}
+.seg button{background:none;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--sky);color:#0a2540}
+.nav{display:flex;align-items:center;gap:10px;margin-top:12px}
+.nav h3{flex:1;text-align:center;font-weight:600}
+.nav button{width:48px;padding:0}
+.chart{position:relative;display:flex;align-items:flex-end;gap:3px;height:180px;margin-top:18px;padding-bottom:22px}
+.chart .c{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
+.chart .c i{display:block;background:var(--sky);border-radius:5px 5px 0 0;min-height:2px}
+.chart .c.over i{background:var(--pink)}
+.chart .c.abs i{background:repeating-linear-gradient(45deg,#3c6a94 0 4px,#2a5379 4px 8px)}
+.chart .c small{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:var(--mute);white-space:nowrap;overflow:visible}
+.tline{position:absolute;left:0;right:0;border-top:2px dashed #ffffff88;pointer-events:none}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+</style>
+<section id="v-stats" hidden>
+  <div class="card">
+    <div class="seg" role="group" aria-label="Period">
+      <button data-p="week" aria-pressed="true">Week</button><button data-p="month" aria-pressed="false">Month</button><button data-p="year" aria-pressed="false">Year</button>
+    </div>
+    <div class="nav"><button id="prev" aria-label="Previous">‹</button><h3 id="pLabel"></h3><button id="next" aria-label="Next">›</button></div>
+    <div class="chart" id="chart"></div>
+    <div class="legend"><span><i style="background:var(--sky)"></i>Worked</span><span><i style="background:var(--pink)"></i>Above target</span><span><i style="background:#3c6a94"></i>Absence</span><span>- - target</span></div>
+  </div>
+  <div class="grid2" id="statGrid"></div>
+</section>
+
+<!-- SETTINGS -->
+<style>
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
+.days label{display:block;text-align:center;font-size:13px;color:var(--mute)}
+.days input{text-align:center;padding:0 2px;-moz-appearance:textfield}
+.days input::-webkit-inner-spin-button,.days input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+label.f{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+.code{background:#0b2846;border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;margin-top:6px}
+.sw{display:flex;align-items:center;gap:10px;margin-top:12px}
+.sw input{width:22px;min-height:22px}
+</style>
+<section id="v-set" hidden>
+  <div class="card">
+    <h3>Working days and daily target</h3>
+    <p class="mute small" style="margin:6px 0 0">Hours you're expected to work each day. Set 0 for days off.</p>
+    <div class="days" id="daysIn"></div>
+    <label class="f" for="balStart">Count balance from</label>
+    <input type="date" id="balStart">
+    <label class="f" for="balOff">Starting balance (hours, can be negative)</label>
+    <input type="number" step="0.25" id="balOff" inputmode="decimal">
+  </div>
+
+  <div class="card">
+    <h3>Work zone</h3>
+    <p class="mute small" style="margin:6px 0 0">Used when the app is open: it offers to start when you're inside the zone, and to stop when you've left it.</p>
+    <button id="here" style="margin-top:12px;width:100%">Use my current location</button>
+    <div class="row" style="margin-top:4px">
+      <div class="grow"><label class="f" for="zLat">Latitude</label><input id="zLat" inputmode="decimal"></div>
+      <div class="grow"><label class="f" for="zLng">Longitude</label><input id="zLng" inputmode="decimal"></div>
+      <div style="width:110px"><label class="f" for="zR">Radius (m)</label><input id="zR" type="number" inputmode="numeric"></div>
+    </div>
+    <p class="small" id="zMap" style="margin:10px 0 0"></p>
+    <label class="sw"><input type="checkbox" id="zAuto"> Check my location each time I open the app</label>
+  </div>
+
+  <div class="card">
+    <h3>Links for MacroDroid</h3>
+    <p class="mute small" style="margin:6px 0 0">Opening one of these links logs the action. With <code>confirm=0</code> it's logged straight away; without it, the app asks first.</p>
+    <div id="links"></div>
+  </div>
+
+  <div class="card">
+    <h3>Backup</h3>
+    <p class="mute small" style="margin:6px 0 0">Your data is stored only in this browser on this phone. Export a backup now and then.</p>
+    <div class="row" style="margin-top:10px">
+      <button id="exp" class="grow">Backup</button>
+      <button id="csv" class="grow">CSV</button>
+      <label class="grow" style="display:block"><input type="file" id="imp" accept=".json,application/json" hidden><span role="button" tabindex="0" id="impBtn" style="display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--line);border-radius:12px;font-weight:600">Restore</span></label>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- TABS -->
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#071b30;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{background:none;font-size:14px;min-height:52px;color:var(--mute)}
+nav.tabs button[aria-current=page]{color:var(--sky);background:#10304f}
+</style>
+<nav class="tabs">
+  <button data-v="today" aria-current="page">Today</button>
+  <button data-v="hist">History</button>
+  <button data-v="stats">Stats</button>
+  <button data-v="set">Settings</button>
+</nav>
+
+<!-- SHEET -->
+<style>
+.scrim{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.sheet h3{font-size:22px}
+.sheet .row{margin-top:14px}
+.sheet .pri{background:var(--sky);color:#0a2540}
+.sheet .dng{background:var(--pink);color:#fff}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#0a2540;padding:10px 16px;border-radius:12px;font-weight:600;z-index:20;max-width:90vw}
+</style>
+<div id="sheetHost"></div>
+<div id="toast" hidden></div>
+
+<script>
+{
+// ---------- storage ----------
+const K = 'worktime.v1';
+const DEF = {sessions:[], days:{}, settings:{hours:[0,8.4,8.4,8.4,8.4,8.4,0], zone:null, auto:true, balStart:'', balOff:0}, last:null};
+let S;
+try { S = JSON.parse(localStorage.getItem(K)) || null } catch(e) { S = null }
+if (!S) S = structuredClone(DEF);
+S.settings = Object.assign(structuredClone(DEF.settings), S.settings || {});
+S.sessions ||= []; S.days ||= {};
+const save = () => { try { localStorage.setItem(K, JSON.stringify(S)) } catch(e) { toast('Could not save on this device') } };
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const dk = d => { d = new Date(d); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()) };
+const fromKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d) };
+const hm = t => { const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()) };
+const H = 3600000;
+const fmt = ms => { const neg = ms < 0; ms = Math.abs(ms); const m = Math.round(ms/60000); return (neg?'−':'')+Math.floor(m/60)+'h '+pad(m%60) };
+const fmtSigned = ms => (ms > 0 ? '+' : '') + fmt(ms);
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const TYPES = {'':'Normal day', holiday:'Public holiday', vacation:'Vacation', sick:'Sick', off:'Day off (counts as 0)'};
+const running = () => S.sessions.find(s => !s.end);
+const mondayOf = d => { d = new Date(d); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return d };
+const addDays = (d,n) => { d = new Date(d); d.setDate(d.getDate()+n); return d };
+let toastT;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,2600) }
+
+// worked ms per date key (sessions attributed to their start day; running session counts up to now)
+function workedByDay(){
+  const m = {}; const now = Date.now();
+  for (const s of S.sessions){ const k = dk(s.start); m[k] = (m[k]||0) + Math.max(0,(s.end||now) - s.start) }
+  return m;
+}
+const trackStart = () => S.settings.balStart || S.sessions.map(s=>dk(s.start)).concat(Object.keys(S.days)).sort()[0] || dk(Date.now());
+const targetFor = k => { const t = S.days[k]?.type; if (t || k < trackStart()) return 0; return (+S.settings.hours[fromKey(k).getDay()]||0)*H };
+const credited = k => { const t = S.days[k]?.type; if (k < trackStart()) return 0; return (t==='holiday'||t==='vacation'||t==='sick') ? (+S.settings.hours[fromKey(k).getDay()]||0)*H : 0 };
+
+// ---------- actions ----------
+function startAt(ts){ if (running()) { toast('Already running since '+hm(running().start)); return } S.sessions.push({id:uid(), start:ts}); save(); render(); toast('Started at '+hm(ts)) }
+function stopAt(ts){ const r = running(); if (!r) { toast('Nothing is running'); return } r.end = Math.max(ts, r.start+60000); save(); render(); toast('Stopped at '+hm(r.end)+' · '+fmt(r.end-r.start)) }
+
+// ---------- sheet ----------
+function sheet(html, bind){
+  const host = $('sheetHost');
+  host.innerHTML = '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">'+html+'</div></div>';
+  const close = () => host.innerHTML = '';
+  host.querySelector('.scrim').addEventListener('click', e => { if (e.target.classList.contains('scrim')) close() });
+  bind(host, close);
+}
+const timeToTs = (dateKey, t) => { const [h,m] = t.split(':').map(Number); const d = fromKey(dateKey); d.setHours(h,m,0,0); return d.getTime() };
+
+function askAction(act, ts, why){
+  const r = running();
+  if (act === 'toggle') act = r ? 'stop' : 'start';
+  if (act === 'start' && r) { sheet(`<h3>Already working</h3><p class="mute">Your day has been running since ${hm(r.start)}.</p><div class="row"><button class="pri grow" data-x>OK</button></div>`, (h,c)=>h.querySelector('[data-x]').onclick=c); return }
+  if (act === 'stop' && !r) { sheet(`<h3>Nothing is running</h3><p class="mute">There's no open working session to stop.</p><div class="row"><button class="pri grow" data-x>OK</button></div>`, (h,c)=>h.querySelector('[data-x]').onclick=c); return }
+  const start = act === 'start';
+  const title = start ? (why||'You arrived at work') : (why||'You left work');
+  const q = start ? 'Start your working day?' : 'Are you done for today?';
+  sheet(`<h3>${esc(title)}</h3><p class="mute" style="margin:6px 0 0">${q}</p>
+    <label class="f" for="askT">${start?'Start':'Stop'} time</label><input type="time" id="askT" value="${hm(ts)}">
+    <div class="row"><button class="grow" data-no>${start?'Not now':'Keep working'}</button><button class="${start?'pri':'dng'} grow" data-yes>${start?'Start':'Stop'}</button></div>`,
+  (h, close) => {
+    h.querySelector('[data-no]').onclick = close;
+    h.querySelector('[data-yes]').onclick = () => {
+      const v = h.querySelector('#askT').value || hm(Date.now());
+      let t = timeToTs(dk(ts), v); if (t > Date.now()+60000) t = Date.now();
+      close(); start ? startAt(t) : stopAt(t);
+    };
+  });
+}
+
+function editSession(s, dayKey){
+  const isNew = !s; const k = s ? dk(s.start) : (dayKey || dk(Date.now()));
+  sheet(`<h3>${isNew?'Add entry':'Edit entry'}</h3>
+    <label class="f" for="eD">Date</label><input type="date" id="eD" value="${k}">
+    <div class="row" style="margin-top:0"><div class="grow"><label class="f" for="eS">Start</label><input type="time" id="eS" value="${s?hm(s.start):'08:00'}"></div>
+    <div class="grow"><label class="f" for="eE">End</label><input type="time" id="eE" value="${s&&s.end?hm(s.end):(s?'':'12:00')}"></div></div>
+    <p class="mute small" style="margin:6px 0 0">${s&&!s.end?'Leave End empty to keep it running. ':''}An end time earlier than the start is read as the next day.</p>
+    <label class="f" for="eN">Note</label><input id="eN" value="${esc(s?.note||'')}" maxlength="120">
+    <div class="row">${isNew?'':'<button class="dng" data-del>Delete</button>'}<button class="grow" data-no>Cancel</button><button class="pri grow" data-yes>Save</button></div>`,
+  (h, close) => {
+    h.querySelector('[data-no]').onclick = close;
+    const del = h.querySelector('[data-del]');
+    if (del) del.onclick = () => { if (del.dataset.sure) { S.sessions = S.sessions.filter(x=>x!==s); save(); close(); render(); toast('Entry deleted') } else { del.dataset.sure=1; del.textContent='Tap again to delete' } };
+    h.querySelector('[data-yes]').onclick = () => {
+      const d = h.querySelector('#eD').value, st = h.querySelector('#eS').value, en = h.querySelector('#eE').value;
+      if (!d || !st) { toast('Date and start are needed'); return }
+      const a = timeToTs(d, st); let b = en ? timeToTs(d, en) : null;
+      if (b !== null && b <= a) b += 24*H;
+      if (b === null && running() && running() !== s) { toast('Another entry is already running'); return }
+      const o = s || {id:uid()}; o.start = a; if (b===null) delete o.end; else o.end = b; o.note = h.querySelector('#eN').value.trim();
+      if (!s) S.sessions.push(o);
+      S.sessions.sort((x,y)=>x.start-y.start); save(); close(); render(); toast('Saved');
+    };
+  });
+}
+
+function editDay(k){
+  const cur = S.days[k]?.type || '';
+  sheet(`<h3>${fromKey(k).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</h3>
+    <label class="f" for="dT">Day type</label><select id="dT">${Object.entries(TYPES).map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`).join('')}</select>
+    <p class="mute small" style="margin:6px 0 0">Holiday, vacation and sick days count as a full target day. "Day off" just sets the target to 0.</p>
+    <div class="row"><button class="grow" data-add>Add entry</button><button class="pri grow" data-yes>Save</button></div>`,
+  (h, close) => {
+    h.querySelector('[data-add]').onclick = () => { close(); editSession(null, k) };
+    h.querySelector('[data-yes]').onclick = () => { const v = h.querySelector('#dT').value; if (v) S.days[k] = {type:v}; else delete S.days[k]; save(); close(); render() };
+  });
+}
+
+// ---------- zone ----------
+const dist = (a,b,c,d) => { const R=6371000, r=Math.PI/180, x=(c-a)*r, y=(d-b)*r; const h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2; return 2*R*Math.asin(Math.sqrt(h)) };
+let zoneState = null; // {inside, m}
+const dismissed = {};
+function checkZone(){
+  const z = S.settings.zone; if (!z || !S.settings.auto || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => {
+    const m = dist(p.coords.latitude, p.coords.longitude, z.lat, z.lng);
+    zoneState = {inside: m <= z.r + Math.min(p.coords.accuracy, 150), m: Math.round(m)};
+    renderBanner();
+  }, () => {}, {enableHighAccuracy:true, timeout:15000, maximumAge:60000});
+}
+function renderBanner(){
+  const b = $('zoneBanner'); const r = running(); let html = '';
+  if (zoneState){
+    if (zoneState.inside && !r && !dismissed.in) html = `<div class="banner"><b>You're at work.</b> Start your working day?<div class="row"><button class="grow" data-z="no">Not now</button><button class="grow" data-z="start" style="background:var(--sky);color:#0a2540">Start now</button></div></div>`;
+    else if (!zoneState.inside && r && !dismissed.out) html = `<div class="banner" style="border-color:var(--pink)"><b>You're ${zoneState.m > 1000 ? (zoneState.m/1000).toFixed(1)+' km' : zoneState.m+' m'} from work</b> and still clocked in. Done for today?<div class="row"><button class="grow" data-z="no">Keep working</button><button class="grow" data-z="stop" style="background:var(--pink)">Stop…</button></div></div>`;
+  }
+  b.innerHTML = html;
+  b.querySelectorAll('[data-z]').forEach(x => x.onclick = () => {
+    const a = x.dataset.z;
+    if (a==='no') { dismissed[zoneState.inside?'in':'out'] = 1; renderBanner() }
+    else if (a==='start') startAt(Date.now());
+    else askAction('stop', Date.now(), 'You left the work zone');
+  });
+}
+
+// ---------- render ----------
+let view = 'today', period = 'week', anchor = new Date(), histDays = 21;
+function render(){
+  const now = Date.now(), today = dk(now), w = workedByDay(), r = running();
+  // hero
+  $('hero').classList.toggle('on', !!r);
+  $('heroSt').textContent = r ? 'Working since '+hm(r.start) : (w[today] ? 'Paused · not clocked in' : 'Not working');
+  $('heroBig').textContent = fmt(r ? now - r.start : (w[today]||0));
+  $('heroBtn').textContent = r ? 'Stop working' : 'Start working';
+  // kpis
+  const tT = targetFor(today);
+  $('kToday').textContent = fmt(w[today]||0);
+  $('kTodayT').textContent = S.days[today]?.type ? TYPES[S.days[today].type] : (tT ? 'of '+fmt(tT) : 'day off');
+  let wk = 0, wt = 0; const m0 = mondayOf(now);
+  for (let i=0;i<7;i++){ const k = dk(addDays(m0,i)); wk += (w[k]||0) + credited(k); wt += targetFor(k) + credited(k) }
+  $('kWeek').textContent = fmt(wk);
+  $('kWeekBar').style.width = (wt ? Math.min(100, wk/wt*100) : 0)+'%';
+  const bal = balance(w);
+  $('kBal').textContent = fmtSigned(bal); $('kBal').style.color = bal < 0 ? 'var(--pink)' : 'var(--ok)';
+  // today list
+  const ts = S.sessions.filter(s => dk(s.start) === today);
+  $('todayList').innerHTML = ts.length ? ts.map(s => `<div class="sess"><span>${hm(s.start)} – ${s.end?hm(s.end):'now'} <span class="mute">· ${fmt((s.end||now)-s.start)}</span>${s.note?`<br><span class="mute small">${esc(s.note)}</span>`:''}</span><button data-id="${esc(s.id)}">Edit</button></div>`).join('') : '<p class="mute" style="margin:0">Nothing logged yet today.</p>';
+  $('todayList').querySelectorAll('[data-id]').forEach(b => b.onclick = () => editSession(S.sessions.find(s=>s.id===b.dataset.id)));
+  if (view==='hist') renderHist(w);
+  if (view==='stats') renderStats(w);
+  renderBanner();
+}
+
+function balance(w){
+  // holiday/vacation/sick days have target 0, so they are neutral; any work on them is extra
+  const keys = S.sessions.map(s=>dk(s.start)).concat(Object.keys(S.days)).sort();
+  const from = S.settings.balStart || keys[0]; let total = (+S.settings.balOff||0)*H;
+  if (!from) return total;
+  const end = dk(Date.now());
+  for (let d = fromKey(from); dk(d) < end; d = addDays(d,1)){ const k = dk(d); total += (w[k]||0) - targetFor(k) }
+  return total;
+}
+
+function renderHist(w){
+  const now = Date.now(); let html = '';
+  for (let i=0;i<histDays;i++){
+    const d = addDays(new Date(), -i), k = dk(d);
+    const ss = S.sessions.filter(s => dk(s.start) === k); const tp = S.days[k]?.type; const tg = targetFor(k);
+    if (!ss.length && !tp && !tg) { html += `<div class="day"><h4><button class="chip" data-day="${k}" style="background:none;padding:0;min-height:30px">${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</button><span class="mute small">day off</span></h4></div>`; continue }
+    const tot = w[k]||0;
+    html += `<div class="day"><h4><button class="chip" data-day="${k}" style="background:none;padding:0;min-height:30px;font-weight:600">${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}${tp?`<span class="tag">${TYPES[tp]}</span>`:''}</button><span>${fmt(tot)}${tg?` <span class="mute small">/ ${fmt(tg)}</span>`:''}</span></h4>
+      <div class="chips">${ss.map(s=>`<button class="chip" data-id="${esc(s.id)}">${hm(s.start)}–${s.end?hm(s.end):'now'}${s.note?' ·  '+esc(s.note):''}</button>`).join('') || '<span class="mute small">No entries</span>'}</div></div>`;
+  }
+  $('histList').innerHTML = html;
+  $('histList').querySelectorAll('[data-id]').forEach(b => b.onclick = () => editSession(S.sessions.find(s=>s.id===b.dataset.id)));
+  $('histList').querySelectorAll('[data-day]').forEach(b => b.onclick = () => editDay(b.dataset.day));
+}
+
+function periodRange(){
+  const a = new Date(anchor); a.setHours(0,0,0,0);
+  if (period==='week'){ const s = mondayOf(a); return {s, e:addDays(s,7), label: s.getDate()+' '+MON[s.getMonth()]+' – '+addDays(s,6).getDate()+' '+MON[addDays(s,6).getMonth()]+' '+addDays(s,6).getFullYear()} }
+  if (period==='month'){ const s = new Date(a.getFullYear(), a.getMonth(), 1); return {s, e:new Date(a.getFullYear(), a.getMonth()+1, 1), label: s.toLocaleDateString(undefined,{month:'long',year:'numeric'})} }
+  const s = new Date(a.getFullYear(),0,1); return {s, e:new Date(a.getFullYear()+1,0,1), label: String(a.getFullYear())};
+}
+function renderStats(w){
+  const {s, e, label} = periodRange(); $('pLabel').textContent = label;
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p===period));
+  const today = dk(Date.now());
+  let worked=0, workedToDate=0, real=0, target=0, targetToDate=0, daysWorked=0, abs={holiday:0,vacation:0,sick:0}, starts=[], ends=[], longest=0;
+  const buckets = []; // {label, worked, target, abs}
+  const bucketOf = d => period==='year' ? d.getMonth() : Math.round((d - s)/864e5);
+  if (period==='year') for (let i=0;i<12;i++) buckets.push({l:MON[i], w:0, t:0, a:0});
+  for (let d = new Date(s); d < e; d = addDays(d,1)){
+    const k = dk(d), wv = w[k]||0, cr = credited(k), tg = targetFor(k);
+    if (period!=='year') buckets.push({l: period==='week' ? DOW[d.getDay()] : (d.getDate()%5===1||d.getDate()===1 ? String(d.getDate()) : ''), w:0, t:0, a:0});
+    const b = buckets[bucketOf(d)];
+    b.w += wv; b.t += tg + cr; b.a += cr;
+    worked += wv + cr; target += tg + cr; if (k < today) { targetToDate += tg + cr; workedToDate += wv + cr }
+    if (wv > 0){ daysWorked++; real += wv; longest = Math.max(longest, wv);
+      const ss = S.sessions.filter(x=>dk(x.start)===k); const f = ss[0], l = ss[ss.length-1];
+      const mins = t => { const x = new Date(t); return x.getHours()*60+x.getMinutes() };
+      starts.push(mins(f.start)); if (l.end) ends.push(mins(l.end)); }
+    const tp = S.days[k]?.type; if (tp in abs) abs[tp]++;
+  }
+  // chart
+  const max = Math.max(1, ...buckets.map(b=>Math.max(b.w+b.a, b.t))) * 1.1;
+  const tAvg = period==='year' ? null : (S.settings.hours.filter(Number).length ? Math.max(...S.settings.hours.map(Number))*H : 0);
+  $('chart').innerHTML = buckets.map(b => { const v = b.w + b.a; return `<div class="c ${b.w>b.t&&b.t>0?'over':''} ${b.a&&!b.w?'abs':''}" title="${fmt(v)}"><i style="height:${v/max*100}%"></i><small>${b.l}</small></div>` }).join('')
+    + (tAvg ? `<div class="tline" style="bottom:${22 + tAvg/max*158}px"></div>` : '');
+  const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+  const mm = v => v===null ? '–' : pad(Math.floor(v/60))+':'+pad(Math.round(v%60));
+  const bal = workedToDate - targetToDate;
+  const cards = [
+    ['Worked', fmt(worked), abs.holiday+abs.vacation+abs.sick ? 'incl. credited absences' : ''],
+    ['Target', fmt(target), e > new Date() && s < new Date() ? fmt(targetToDate)+' due before today' : ''],
+    ['Balance', fmtSigned(bal), 'through yesterday', bal<0?'var(--pink)':'var(--ok)'],
+    ['Days worked', String(daysWorked), daysWorked ? 'avg '+fmt(real/daysWorked)+' per day' : ''],
+    ['Average start', mm(avg(starts)), 'first entry of the day'],
+    ['Average finish', mm(avg(ends)), 'last entry of the day'],
+    ['Longest day', fmt(longest), ''],
+    ['Absences', String(abs.holiday+abs.vacation+abs.sick), `${abs.vacation} vacation · ${abs.sick} sick · ${abs.holiday} holiday`],
+  ];
+  $('statGrid').innerHTML = cards.map(([a,b,c,col]) => `<div class="kpi"><span>${a}</span><b style="${col?'color:'+col:''}">${b}</b><span>${c}</span></div>`).join('');
+}
+
+function renderSettings(){
+  $('daysIn').innerHTML = [1,2,3,4,5,6,0].map(i => `<div><label for="h${i}">${DOW[i]}</label><input id="h${i}" type="number" step="0.1" min="0" max="24" inputmode="decimal" value="${S.settings.hours[i]}"></div>`).join('');
+  [1,2,3,4,5,6,0].forEach(i => $('h'+i).onchange = e => { S.settings.hours[i] = Math.max(0, +e.target.value||0); save(); render() });
+  $('balStart').value = S.settings.balStart || ''; $('balOff').value = S.settings.balOff || 0;
+  const z = S.settings.zone || {};
+  $('zLat').value = z.lat ?? ''; $('zLng').value = z.lng ?? ''; $('zR').value = z.r ?? 150; $('zAuto').checked = !!S.settings.auto;
+  $('zMap').innerHTML = z.lat!=null ? `<a style="color:var(--sky)" href="https://www.openstreetmap.org/?mlat=${+z.lat}&mlon=${+z.lng}#map=17/${+z.lat}/${+z.lng}" target="_blank" rel="noopener">Check the spot on a map</a>` : '<span class="mute">No zone set yet.</span>';
+  const base = location.origin + location.pathname;
+  const L = [['Start (asks first)', base+'?action=start'], ['Stop (asks first)', base+'?action=stop'], ['Start immediately', base+'?action=start&confirm=0'], ['Stop immediately', base+'?action=stop&confirm=0']];
+  $('links').innerHTML = (location.protocol==='file:' ? '<p class="small" style="color:var(--pink)">You opened this file directly from storage. Host it online first (see the setup guide) so the links and location work.</p>' : '')
+    + L.map(([n,u],i) => `<p class="small" style="margin:12px 0 0"><b>${n}</b></p><div class="row" style="flex-wrap:nowrap"><div class="code grow">${esc(u)}</div><button data-copy="${i}" style="min-height:40px">Copy</button></div>`).join('');
+  $('links').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard?.writeText(L[b.dataset.copy][1]).then(()=>toast('Link copied'), ()=>toast('Copy failed — long-press the link')) });
+}
+function saveZone(){
+  const lat = parseFloat($('zLat').value), lng = parseFloat($('zLng').value), r = Math.max(30, parseInt($('zR').value)||150);
+  S.settings.zone = (isFinite(lat) && isFinite(lng)) ? {lat, lng, r} : null; save(); renderSettings();
+}
+
+// ---------- events ----------
+$('heroBtn').onclick = () => running() ? askAction('stop', Date.now(), 'Stop working') : startAt(Date.now());
+$('addToday').onclick = () => editSession(null, dk(Date.now()));
+$('addAny').onclick = () => editSession(null);
+$('more').onclick = () => { histDays += 30; render() };
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
+  view = b.dataset.v; document.querySelectorAll('nav.tabs button').forEach(x => x.toggleAttribute('aria-current', x===b)); b.setAttribute('aria-current','page');
+  for (const v of ['today','hist','stats','set']) $('v-'+v).hidden = v !== view;
+  if (view==='set') renderSettings(); render(); scrollTo(0,0);
+});
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { period = b.dataset.p; anchor = new Date(); render() });
+$('prev').onclick = () => { shift(-1) }; $('next').onclick = () => { shift(1) };
+function shift(n){ const a = new Date(anchor); if (period==='week') a.setDate(a.getDate()+7*n); else if (period==='month') a.setMonth(a.getMonth()+n, 1); else a.setFullYear(a.getFullYear()+n); anchor = a; render() }
+$('balStart').onchange = e => { S.settings.balStart = e.target.value; save(); render() };
+$('balOff').onchange = e => { S.settings.balOff = parseFloat(e.target.value)||0; save(); render() };
+['zLat','zLng','zR'].forEach(i => $(i).onchange = saveZone);
+$('zAuto').onchange = e => { S.settings.auto = e.target.checked; save(); if (e.target.checked) checkZone() };
+$('here').onclick = () => {
+  if (!navigator.geolocation) { toast('Location is not available'); return }
+  $('here').textContent = 'Finding you…';
+  navigator.geolocation.getCurrentPosition(p => {
+    $('zLat').value = p.coords.latitude.toFixed(6); $('zLng').value = p.coords.longitude.toFixed(6); saveZone();
+    $('here').textContent = 'Use my current location'; toast('Work zone set (±'+Math.round(p.coords.accuracy)+' m accuracy)');
+  }, err => { $('here').textContent = 'Use my current location'; toast('Location refused or unavailable') }, {enableHighAccuracy:true, timeout:20000});
+};
+function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text],{type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove()}, 1000) }
+$('exp').onclick = () => download('work-hours-backup-'+dk(Date.now())+'.json', JSON.stringify(S, null, 1), 'application/json');
+$('csv').onclick = () => download('work-hours-'+dk(Date.now())+'.csv', 'date,start,end,hours,note\n' + S.sessions.map(s => [dk(s.start), hm(s.start), s.end?hm(s.end):'', s.end?((s.end-s.start)/H).toFixed(2):'', '"'+(s.note||'').replace(/"/g,'""')+'"'].join(',')).join('\n'), 'text/csv');
+$('impBtn').onclick = () => $('imp').click();
+$('impBtn').onkeydown = e => { if (e.key==='Enter'||e.key===' ') $('imp').click() };
+$('imp').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.sessions)) throw 0;
+    sheet(`<h3>Replace your data?</h3><p class="mute">The backup has ${d.sessions.length} entries. Your current ${S.sessions.length} entries will be replaced.</p><div class="row"><button class="grow" data-no>Cancel</button><button class="dng grow" data-yes>Replace</button></div>`, (h,c) => {
+      h.querySelector('[data-no]').onclick = c;
+      h.querySelector('[data-yes]').onclick = () => { S = Object.assign(structuredClone(DEF), d); S.settings = Object.assign(structuredClone(DEF.settings), d.settings||{}); save(); c(); renderSettings(); render(); toast('Backup restored') };
+    });
+  } catch(err) { toast('That file is not a valid backup') }
+  e.target.value = '';
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); checkZone() } });
+
+// ---------- link actions (from MacroDroid) ----------
+function handleLink(){
+  const q = new URLSearchParams(location.search); const act = q.get('action');
+  if (!act) return;
+  history.replaceState(null, '', location.pathname);
+  let ts = Number(q.get('ts')); if (ts && ts < 1e12) ts *= 1000;
+  if (!ts || ts > Date.now()+60000 || ts < Date.now()-12*H) ts = Date.now();
+  // ignore the same link opened twice within a minute
+  if (S.last && S.last.act === act && Math.abs(S.last.at - Date.now()) < 60000) return;
+  S.last = {act, at: Date.now()}; save();
+  if (!['start','stop','toggle'].includes(act)) return;
+  if (q.get('confirm') === '0') { const a = act==='toggle' ? (running()?'stop':'start') : act; a==='start' ? startAt(ts) : stopAt(ts) }
+  else askAction(act, ts);
+}
+
+// clock
+const tick = () => { $('clock').textContent = new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+' · '+hm(Date.now()); if (running()) { $('heroBig').textContent = fmt(Date.now()-running().start) } };
+setInterval(() => { tick(); if (running() && view==='today') render() }, 30000);
+
+tick(); render(); handleLink(); checkZone();
+
+// stale session warning
+const r0 = running(); if (r0 && Date.now() - r0.start > 14*H && !new URLSearchParams(location.search).get('action')) {
+  sheet(`<h3>Still clocked in?</h3><p class="mute">An entry has been running since ${new Date(r0.start).toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'})}. You probably forgot to stop it.</p><div class="row"><button class="grow" data-no>Leave it</button><button class="pri grow" data-yes>Fix end time</button></div>`, (h,c) => { h.querySelector('[data-no]').onclick = c; h.querySelector('[data-yes]').onclick = () => { c(); editSession(r0) } });
+}
+}
+</script>
+</body>
+</html>
