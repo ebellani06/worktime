@@ -88,7 +88,9 @@ header h1{font-weight:300;font-size:32px}
 </style>
 <section id="v-hist" hidden>
   <div class="card">
-    <div class="row"><h2 class="grow" style="font-size:24px;font-weight:300">History</h2><button id="addAny">Add entry</button></div>
+    <h2 style="font-size:24px;font-weight:300">History</h2>
+    <div class="row" style="margin-top:12px"><button id="plan" class="grow">Plan days off</button><button id="addAny" class="grow">Add entry</button></div>
+    <div id="upcoming"></div>
     <p class="mute small" style="margin:6px 0 0">Tap a time to edit it. Tap the day to mark holidays, vacation or sick days.</p>
     <div id="histList" style="margin-top:8px"></div>
     <button id="more" style="width:100%;margin-top:10px">Show more days</button>
@@ -142,6 +144,8 @@ label.f{display:block;font-size:14px;color:var(--mute);margin-top:10px}
     <h3>Working days and daily target</h3>
     <p class="mute small" style="margin:6px 0 0">Hours you're expected to work each day. Set 0 for days off.</p>
     <div class="days" id="daysIn"></div>
+    <label class="f" for="defBrk">Default break when you stop (minutes)</label>
+    <input type="number" id="defBrk" min="0" step="5" inputmode="numeric">
     <label class="f" for="balStart">Count balance from</label>
     <input type="date" id="balStart">
     <label class="f" for="balOff">Starting balance (hours, can be negative)</label>
@@ -209,7 +213,7 @@ nav.tabs button[aria-current=page]{color:var(--sky);background:#10304f}
 {
 // ---------- storage ----------
 const K = 'worktime.v1';
-const DEF = {sessions:[], days:{}, settings:{hours:[0,8.4,8.4,8.4,8.4,8.4,0], zone:null, auto:true, balStart:'', balOff:0}, last:null};
+const DEF = {sessions:[], days:{}, settings:{hours:[0,8.4,8.4,8.4,8.4,8.4,0], zone:null, auto:true, balStart:'', balOff:0, brk:0}, last:null};
 let S;
 try { S = JSON.parse(localStorage.getItem(K)) || null } catch(e) { S = null }
 if (!S) S = structuredClone(DEF);
@@ -232,6 +236,9 @@ const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const TYPES = {'':'Normal day', holiday:'Public holiday', vacation:'Vacation', sick:'Sick', off:'Day off (counts as 0)'};
 const running = () => S.sessions.find(s => !s.end);
+// net working time of an entry: (end or now) - start - break
+const dur = (s, now = Date.now()) => Math.max(0, (s.end||now) - s.start - (+s.brk||0)*60000);
+const brkTxt = s => s.brk ? ` · ${s.brk} min break` : '';
 const mondayOf = d => { d = new Date(d); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return d };
 const addDays = (d,n) => { d = new Date(d); d.setDate(d.getDate()+n); return d };
 let toastT;
@@ -240,7 +247,7 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clea
 // worked ms per date key (sessions attributed to their start day; running session counts up to now)
 function workedByDay(){
   const m = {}; const now = Date.now();
-  for (const s of S.sessions){ const k = dk(s.start); m[k] = (m[k]||0) + Math.max(0,(s.end||now) - s.start) }
+  for (const s of S.sessions){ const k = dk(s.start); m[k] = (m[k]||0) + dur(s, now) }
   return m;
 }
 const trackStart = () => S.settings.balStart || S.sessions.map(s=>dk(s.start)).concat(Object.keys(S.days)).sort()[0] || dk(Date.now());
@@ -249,7 +256,7 @@ const credited = k => { const t = S.days[k]?.type; if (k < trackStart()) return 
 
 // ---------- actions ----------
 function startAt(ts){ if (running()) { toast('Already running since '+hm(running().start)); return } S.sessions.push({id:uid(), start:ts}); save(); render(); toast('Started at '+hm(ts)) }
-function stopAt(ts){ const r = running(); if (!r) { toast('Nothing is running'); return } r.end = Math.max(ts, r.start+60000); save(); render(); toast('Stopped at '+hm(r.end)+' · '+fmt(r.end-r.start)) }
+function stopAt(ts, brk){ const r = running(); if (r && brk != null) r.brk = brk; if (!r) { toast('Nothing is running'); return } r.end = Math.max(ts, r.start+60000); save(); render(); toast('Stopped at '+hm(r.end)+' · '+fmt(dur(r))) }
 
 // ---------- sheet ----------
 function sheet(html, bind){
@@ -271,13 +278,15 @@ function askAction(act, ts, why){
   const q = start ? 'Start your working day?' : 'Are you done for today?';
   sheet(`<h3>${esc(title)}</h3><p class="mute" style="margin:6px 0 0">${q}</p>
     <label class="f" for="askT">${start?'Start':'Stop'} time</label><input type="time" id="askT" value="${hm(ts)}">
+    ${start?'':`<label class="f" for="askB">Break (minutes, deducted)</label><input type="number" id="askB" min="0" step="5" inputmode="numeric" value="${r.brk || S.settings.brk || 0}">`}
     <div class="row"><button class="grow" data-no>${start?'Not now':'Keep working'}</button><button class="${start?'pri':'dng'} grow" data-yes>${start?'Start':'Stop'}</button></div>`,
   (h, close) => {
     h.querySelector('[data-no]').onclick = close;
     h.querySelector('[data-yes]').onclick = () => {
       const v = h.querySelector('#askT').value || hm(Date.now());
       let t = timeToTs(dk(ts), v); if (t > Date.now()+60000) t = Date.now();
-      close(); start ? startAt(t) : stopAt(t);
+      const bk = start ? null : Math.max(0, parseInt(h.querySelector('#askB').value)||0);
+      close(); start ? startAt(t) : stopAt(t, bk);
     };
   });
 }
@@ -289,6 +298,7 @@ function editSession(s, dayKey){
     <div class="row" style="margin-top:0"><div class="grow"><label class="f" for="eS">Start</label><input type="time" id="eS" value="${s?hm(s.start):'08:00'}"></div>
     <div class="grow"><label class="f" for="eE">End</label><input type="time" id="eE" value="${s&&s.end?hm(s.end):(s?'':'12:00')}"></div></div>
     <p class="mute small" style="margin:6px 0 0">${s&&!s.end?'Leave End empty to keep it running. ':''}An end time earlier than the start is read as the next day.</p>
+    <label class="f" for="eB">Break (minutes, deducted from this entry)</label><input type="number" id="eB" min="0" step="5" inputmode="numeric" value="${s?.brk||0}">
     <label class="f" for="eN">Note</label><input id="eN" value="${esc(s?.note||'')}" maxlength="120">
     <div class="row">${isNew?'':'<button class="dng" data-del>Delete</button>'}<button class="grow" data-no>Cancel</button><button class="pri grow" data-yes>Save</button></div>`,
   (h, close) => {
@@ -301,7 +311,10 @@ function editSession(s, dayKey){
       const a = timeToTs(d, st); let b = en ? timeToTs(d, en) : null;
       if (b !== null && b <= a) b += 24*H;
       if (b === null && running() && running() !== s) { toast('Another entry is already running'); return }
+      const bk = Math.max(0, parseInt(h.querySelector('#eB').value)||0);
+      if (b !== null && bk*60000 >= b - a) { toast('The break is longer than the entry'); return }
       const o = s || {id:uid()}; o.start = a; if (b===null) delete o.end; else o.end = b; o.note = h.querySelector('#eN').value.trim();
+      if (bk) o.brk = bk; else delete o.brk;
       if (!s) S.sessions.push(o);
       S.sessions.sort((x,y)=>x.start-y.start); save(); close(); render(); toast('Saved');
     };
@@ -354,7 +367,7 @@ function render(){
   // hero
   $('hero').classList.toggle('on', !!r);
   $('heroSt').textContent = r ? 'Working since '+hm(r.start) : (w[today] ? 'Paused · not clocked in' : 'Not working');
-  $('heroBig').textContent = fmt(r ? now - r.start : (w[today]||0));
+  $('heroBig').textContent = fmt(r ? dur(r, now) : (w[today]||0));
   $('heroBtn').textContent = r ? 'Stop working' : 'Start working';
   // kpis
   const tT = targetFor(today);
@@ -368,7 +381,7 @@ function render(){
   $('kBal').textContent = fmtSigned(bal); $('kBal').style.color = bal < 0 ? 'var(--pink)' : 'var(--ok)';
   // today list
   const ts = S.sessions.filter(s => dk(s.start) === today);
-  $('todayList').innerHTML = ts.length ? ts.map(s => `<div class="sess"><span>${hm(s.start)} – ${s.end?hm(s.end):'now'} <span class="mute">· ${fmt((s.end||now)-s.start)}</span>${s.note?`<br><span class="mute small">${esc(s.note)}</span>`:''}</span><button data-id="${esc(s.id)}">Edit</button></div>`).join('') : '<p class="mute" style="margin:0">Nothing logged yet today.</p>';
+  $('todayList').innerHTML = ts.length ? ts.map(s => `<div class="sess"><span>${hm(s.start)} – ${s.end?hm(s.end):'now'} <span class="mute">· ${fmt(dur(s, now))}${brkTxt(s)}</span>${s.note?`<br><span class="mute small">${esc(s.note)}</span>`:''}</span><button data-id="${esc(s.id)}">Edit</button></div>`).join('') : '<p class="mute" style="margin:0">Nothing logged yet today.</p>';
   $('todayList').querySelectorAll('[data-id]').forEach(b => b.onclick = () => editSession(S.sessions.find(s=>s.id===b.dataset.id)));
   if (view==='hist') renderHist(w);
   if (view==='stats') renderStats(w);
@@ -385,15 +398,51 @@ function balance(w){
   return total;
 }
 
+function planDays(){
+  const t = dk(Date.now());
+  sheet(`<h3>Plan days off</h3><p class="mute small" style="margin:6px 0 0">Mark vacation, public holidays or other days off ahead of time. Only your working days in the range are changed.</p>
+    <div class="row" style="margin-top:0"><div class="grow"><label class="f" for="pF">From</label><input type="date" id="pF" value="${t}"></div>
+    <div class="grow"><label class="f" for="pT">To</label><input type="date" id="pT" value="${t}"></div></div>
+    <label class="f" for="pY">Type</label><select id="pY">${Object.entries(TYPES).map(([v,l])=>`<option value="${v}" ${v==='vacation'?'selected':''}>${v?l:'Clear (normal working day)'}</option>`).join('')}</select>
+    <div class="row"><button class="grow" data-no>Cancel</button><button class="pri grow" data-yes>Save</button></div>`,
+  (h, close) => {
+    h.querySelector('[data-no]').onclick = close;
+    h.querySelector('[data-yes]').onclick = () => {
+      let a = h.querySelector('#pF').value, b = h.querySelector('#pT').value || a; const v = h.querySelector('#pY').value;
+      if (!a) { toast('Choose a start date'); return } if (b < a) [a,b] = [b,a];
+      let n = 0;
+      for (let d = fromKey(a); dk(d) <= b; d = addDays(d,1)){ const k = dk(d);
+        if (!v) { if (S.days[k]) { delete S.days[k]; n++ } }
+        else if ((+S.settings.hours[d.getDay()]||0) > 0 || a === b) { S.days[k] = {type:v}; n++ } }
+      save(); close(); render(); toast(n ? n+' day'+(n>1?'s':'')+' updated' : 'No working days in that range');
+    };
+  });
+}
+function renderUpcoming(){
+  const t = dk(Date.now()); const ks = Object.keys(S.days).filter(k => k > t).sort();
+  if (!ks.length) { $('upcoming').innerHTML = ''; return }
+  // group days of the same type into one chip when only non-working days lie between them
+  const runs = [];
+  for (const k of ks){
+    const l = runs[runs.length-1], ty = S.days[k].type;
+    let join = l && l.type === ty;
+    if (join) for (let d = addDays(fromKey(l.to),1); dk(d) < k; d = addDays(d,1)) if (+S.settings.hours[d.getDay()] > 0) { join = false; break }
+    if (join) l.to = k; else runs.push({type:ty, from:k, to:k});
+  }
+  const f = k => { const d = fromKey(k); return DOW[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()] };
+  $('upcoming').innerHTML = '<h4 style="margin:14px 0 4px">Coming up</h4><div class="chips">' + runs.map(r => `<button class="chip" data-day="${r.from}">${TYPES[r.type]} · ${f(r.from)}${r.to!==r.from?' – '+f(r.to):''}</button>`).join('') + '</div>';
+  $('upcoming').querySelectorAll('[data-day]').forEach(b => b.onclick = () => editDay(b.dataset.day));
+}
 function renderHist(w){
+  renderUpcoming();
   const now = Date.now(); let html = '';
   for (let i=0;i<histDays;i++){
     const d = addDays(new Date(), -i), k = dk(d);
     const ss = S.sessions.filter(s => dk(s.start) === k); const tp = S.days[k]?.type; const tg = targetFor(k);
-    if (!ss.length && !tp && !tg) { html += `<div class="day"><h4><button class="chip" data-day="${k}" style="background:none;padding:0;min-height:30px">${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</button><span class="mute small">day off</span></h4></div>`; continue }
+    if (!ss.length && !tp && !tg) { html += `<div class="day"><h4><button class="chip" data-day="${k}" style="background:none;padding:0;min-height:30px">${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</button><span class="mute small">${k < trackStart() ? 'not tracked yet' : 'day off'}</span></h4></div>`; continue }
     const tot = w[k]||0;
     html += `<div class="day"><h4><button class="chip" data-day="${k}" style="background:none;padding:0;min-height:30px;font-weight:600">${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}${tp?`<span class="tag">${TYPES[tp]}</span>`:''}</button><span>${fmt(tot)}${tg?` <span class="mute small">/ ${fmt(tg)}</span>`:''}</span></h4>
-      <div class="chips">${ss.map(s=>`<button class="chip" data-id="${esc(s.id)}">${hm(s.start)}–${s.end?hm(s.end):'now'}${s.note?' ·  '+esc(s.note):''}</button>`).join('') || '<span class="mute small">No entries</span>'}</div></div>`;
+      <div class="chips">${ss.map(s=>`<button class="chip" data-id="${esc(s.id)}">${hm(s.start)}–${s.end?hm(s.end):'now'}${s.brk?' · '+s.brk+'′ break':''}${s.note?' · '+esc(s.note):''}</button>`).join('') || '<span class="mute small">No entries</span>'}</div></div>`;
   }
   $('histList').innerHTML = html;
   $('histList').querySelectorAll('[data-id]').forEach(b => b.onclick = () => editSession(S.sessions.find(s=>s.id===b.dataset.id)));
@@ -450,7 +499,7 @@ function renderStats(w){
 function renderSettings(){
   $('daysIn').innerHTML = [1,2,3,4,5,6,0].map(i => `<div><label for="h${i}">${DOW[i]}</label><input id="h${i}" type="number" step="0.1" min="0" max="24" inputmode="decimal" value="${S.settings.hours[i]}"></div>`).join('');
   [1,2,3,4,5,6,0].forEach(i => $('h'+i).onchange = e => { S.settings.hours[i] = Math.max(0, +e.target.value||0); save(); render() });
-  $('balStart').value = S.settings.balStart || ''; $('balOff').value = S.settings.balOff || 0;
+  $('defBrk').value = S.settings.brk || 0; $('balStart').value = S.settings.balStart || ''; $('balOff').value = S.settings.balOff || 0;
   const z = S.settings.zone || {};
   $('zLat').value = z.lat ?? ''; $('zLng').value = z.lng ?? ''; $('zR').value = z.r ?? 150; $('zAuto').checked = !!S.settings.auto;
   $('zMap').innerHTML = z.lat!=null ? `<a style="color:var(--sky)" href="https://www.openstreetmap.org/?mlat=${+z.lat}&mlon=${+z.lng}#map=17/${+z.lat}/${+z.lng}" target="_blank" rel="noopener">Check the spot on a map</a>` : '<span class="mute">No zone set yet.</span>';
@@ -469,6 +518,7 @@ function saveZone(){
 $('heroBtn').onclick = () => running() ? askAction('stop', Date.now(), 'Stop working') : startAt(Date.now());
 $('addToday').onclick = () => editSession(null, dk(Date.now()));
 $('addAny').onclick = () => editSession(null);
+$('plan').onclick = planDays;
 $('more').onclick = () => { histDays += 30; render() };
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
   view = b.dataset.v; document.querySelectorAll('nav.tabs button').forEach(x => x.toggleAttribute('aria-current', x===b)); b.setAttribute('aria-current','page');
@@ -478,6 +528,7 @@ document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { period = b.dataset.p; anchor = new Date(); render() });
 $('prev').onclick = () => { shift(-1) }; $('next').onclick = () => { shift(1) };
 function shift(n){ const a = new Date(anchor); if (period==='week') a.setDate(a.getDate()+7*n); else if (period==='month') a.setMonth(a.getMonth()+n, 1); else a.setFullYear(a.getFullYear()+n); anchor = a; render() }
+$('defBrk').onchange = e => { S.settings.brk = Math.max(0, parseInt(e.target.value)||0); save() };
 $('balStart').onchange = e => { S.settings.balStart = e.target.value; save(); render() };
 $('balOff').onchange = e => { S.settings.balOff = parseFloat(e.target.value)||0; save(); render() };
 ['zLat','zLng','zR'].forEach(i => $(i).onchange = saveZone);
@@ -492,7 +543,7 @@ $('here').onclick = () => {
 };
 function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text],{type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove()}, 1000) }
 $('exp').onclick = () => download('work-hours-backup-'+dk(Date.now())+'.json', JSON.stringify(S, null, 1), 'application/json');
-$('csv').onclick = () => download('work-hours-'+dk(Date.now())+'.csv', 'date,start,end,hours,note\n' + S.sessions.map(s => [dk(s.start), hm(s.start), s.end?hm(s.end):'', s.end?((s.end-s.start)/H).toFixed(2):'', '"'+(s.note||'').replace(/"/g,'""')+'"'].join(',')).join('\n'), 'text/csv');
+$('csv').onclick = () => download('work-hours-'+dk(Date.now())+'.csv', 'date,start,end,break_min,hours,note\n' + S.sessions.map(s => [dk(s.start), hm(s.start), s.end?hm(s.end):'', +s.brk||0, s.end?(dur(s)/H).toFixed(2):'', '"'+(s.note||'').replace(/"/g,'""')+'"'].join(',')).join('\n'), 'text/csv');
 $('impBtn').onclick = () => $('imp').click();
 $('impBtn').onkeydown = e => { if (e.key==='Enter'||e.key===' ') $('imp').click() };
 $('imp').onchange = async e => {
@@ -518,12 +569,12 @@ function handleLink(){
   if (S.last && S.last.act === act && Math.abs(S.last.at - Date.now()) < 60000) return;
   S.last = {act, at: Date.now()}; save();
   if (!['start','stop','toggle'].includes(act)) return;
-  if (q.get('confirm') === '0') { const a = act==='toggle' ? (running()?'stop':'start') : act; a==='start' ? startAt(ts) : stopAt(ts) }
+  if (q.get('confirm') === '0') { const a = act==='toggle' ? (running()?'stop':'start') : act; a==='start' ? startAt(ts) : stopAt(ts, running()?.brk || S.settings.brk || 0) }
   else askAction(act, ts);
 }
 
 // clock
-const tick = () => { $('clock').textContent = new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+' · '+hm(Date.now()); if (running()) { $('heroBig').textContent = fmt(Date.now()-running().start) } };
+const tick = () => { $('clock').textContent = new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+' · '+hm(Date.now()); if (running()) { $('heroBig').textContent = fmt(dur(running())) } };
 setInterval(() => { tick(); if (running() && view==='today') render() }, 30000);
 
 tick(); render(); handleLink(); checkZone();
