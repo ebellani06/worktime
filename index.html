@@ -436,7 +436,10 @@ function renderUpcoming(){
 function renderHist(w){
   renderUpcoming();
   const now = Date.now(); let html = '';
-  for (let i=0;i<histDays;i++){
+  // start from the latest future day that has an entry, so future entries are visible too
+  const t0 = dk(Date.now()); const fut = S.sessions.map(x=>dk(x.start)).filter(k=>k>t0).sort().pop();
+  const top = fut ? fromKey(fut) : new Date(); const lead = Math.round((fromKey(dk(top)) - fromKey(t0))/864e5);
+  for (let i=-lead;i<histDays;i++){
     const d = addDays(new Date(), -i), k = dk(d);
     const ss = S.sessions.filter(s => dk(s.start) === k); const tp = S.days[k]?.type; const tg = targetFor(k);
     if (!ss.length && !tp && !tg) { html += `<div class="day"><h4><button class="chip" data-day="${k}" style="background:none;padding:0;min-height:30px">${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</button><span class="mute small">${k < trackStart() ? 'not tracked yet' : 'day off'}</span></h4></div>`; continue }
